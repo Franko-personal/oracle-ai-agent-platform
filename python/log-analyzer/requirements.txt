@@ -1,0 +1,8 @@
+# Python packages needed by the log analyzer.
+# Install with:  pip install -r requirements.txt
+
+# Runtime
+pydantic>=2    # validates the data of each log record
+
+# Testing
+pytest         # runs test_log_analyzer.py
