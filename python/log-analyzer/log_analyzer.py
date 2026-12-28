@@ -1,25 +1,30 @@
 import sys
 import math  # math.ceil() rounds a number up, e.g math.ceil(4.2)=5
+from typing import Any
+
 
 # Returns the p-th percentile of a list of numbers (p=50 is the median)
-def percentile(times, p):
+def percentile(times: list[int], p: int) -> int:
     ordered = sorted(times)  # sorted copy, the original list stays unchanged
     position = math.ceil(p / 100 * len(ordered))  # position counting from 1
     return ordered[position - 1]  # Python counts from 0
 
+
 # Parse (cleaning) function  . Returns None if line is invalid
-def parse_line(line):
+def parse_line(line: str) -> dict[str, Any] | None:
     parts = line.split()
-    if len(parts)!=6:
+    if len(parts) != 6:
         return None
     try:
-        duration=int(parts[-1].removesuffix('ms'))
+        duration = int(parts[-1].removesuffix('ms'))
     except ValueError:
         return None
-    return {"hour":parts[0][11:13],"level":parts[1],"method":parts[2],"path":parts[3],"status":parts[4],"duration":duration}
+    return {"hour": parts[0][11:13], "level": parts[1], "method": parts[2], "path": parts[3], "status": parts[4],
+            "duration": duration}
 
-#Calculating necessary  information
-def aggregate(records):
+
+# Calculating necessary  information
+def aggregate(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     counts = {}  # number of lines per level (INFO, WARNING, ERROR)
     durations = {}  # path -> list of all its durations
     totals = {}  # number of requests per hour
@@ -43,10 +48,11 @@ def aggregate(records):
         if record["duration"] > 3000:
             slow_by_hour[record["hour"]] = slow_by_hour.get(record["hour"], 0) + 1
             slow_by_status[record["status"]] = slow_by_status.get(record["status"], 0) + 1
-    return {"counts":counts, "durations":durations,"totals":totals,"errors":errors,"slow_by_hour":slow_by_hour,"slow_by_status":slow_by_status}
+    return {"counts": counts, "durations": durations, "totals": totals, "errors": errors, "slow_by_hour": slow_by_hour,
+            "slow_by_status": slow_by_status}
 
 
-def report(total,records,result):
+def report(total: int, records: list[dict[str, Any]], result: dict[str, dict[str, Any]]) -> None:
     print(f"Total lines:   {total}")
     print(f"Valid lines:   {len(records)}")
     print(f"Invalid lines: {total - len(records)}")
@@ -73,26 +79,28 @@ def report(total,records,result):
     for status, count in result["slow_by_status"].items():
         print(f"status {status}: {count}")
 
-def main(log):
+
+def main(log: str) -> None:
     # ---------- 1. Read the file and collect the data ----------
     with open(log, encoding="utf-8") as log_file:  # "with" closes the file automatically when the block ends
         total = 0  # all lines in the file
-        records = [] # all valid records
+        records = []  # all valid records
         for line in log_file:
             total += 1
             record = parse_line(line)
             if record is not None:
                 records.append(record)
 
-    #------------- 2. Retrieve the required information -------------------------
-    result=aggregate(records)
+    # ------------- 2. Retrieve the required information -------------------------
+    result = aggregate(records)
 
     # ---------- 3. Print the report ----------
 
-    report(total,records,result)
+    report(total, records, result)
+
 
 if __name__ == "__main__":
-    if len(sys.argv)>1:
+    if len(sys.argv) > 1:
         try:
             main(sys.argv[1])
         except FileNotFoundError as e:
