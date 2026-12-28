@@ -1,43 +1,74 @@
+"""Log analyzer: reads a log file and prints traffic, error and latency statistics.
+
+Usage:
+    python log_analyzer.py <log_file>
+
+Expected line format (6 space-separated parts):
+    2027-01-04T08:00:50 INFO GET /health 200 10ms
+"""
+# Standard library
+import math
 import sys
-import math  # math.ceil() rounds a number up, e.g math.ceil(4.2)=5
 from typing import Any
-from dataclasses import dataclass
-@dataclass
-class LogRecord:
+
+# Third-party packages (see requirements.txt)
+from pydantic import BaseModel, ValidationError
+
+
+# ---------------------------------------------------------------------------
+# Data model
+# ---------------------------------------------------------------------------
+class LogRecord(BaseModel):
+    """One valid log line. pydantic checks the field types at runtime."""
+
     hour: str
     level: str
     method: str
     path: str
     status: str
-    duration: int
+    duration: int  # milliseconds; a numeric string such as "10" becomes 10
 
-# Returns the p-th percentile of a list of numbers (p=50 is the median)
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
 def percentile(times: list[int], p: int) -> int:
+    """Return the p-th percentile of a list of numbers (p=50 is the median)."""
     ordered = sorted(times)  # sorted copy, the original list stays unchanged
     position = math.ceil(p / 100 * len(ordered))  # position counting from 1
     return ordered[position - 1]  # Python counts from 0
 
 
-# Parse (cleaning) function  . Returns None if line is invalid
 def parse_line(line: str) -> LogRecord | None:
+    """Turn a raw line into a LogRecord. Return None if the line is invalid."""
     parts = line.split()
     if len(parts) != 6:
         return None
     try:
-        duration = int(parts[-1].removesuffix('ms'))
-    except ValueError:
+        return LogRecord(
+            hour=parts[0][11:13],
+            level=parts[1],
+            method=parts[2],
+            path=parts[3],
+            status=parts[4],
+            duration=parts[5].removesuffix("ms"),
+        )
+    except ValidationError:
         return None
-    return LogRecord(hour=parts[0][11:13], level=parts[1], method=parts[2], path=parts[3],status=parts[4], duration=duration)
 
 
-# Calculating necessary  information
+# ---------------------------------------------------------------------------
+# Analysis
+# ---------------------------------------------------------------------------
 def aggregate(records: list[LogRecord]) -> dict[str, dict[str, Any]]:
+    """Collect all the statistics in a single pass over the records."""
     counts = {}  # number of lines per level (INFO, WARNING, ERROR)
     durations = {}  # path -> list of all its durations
     totals = {}  # number of requests per hour
     errors = {}  # number of 5xx (server) errors per hour
     slow_by_hour = {}  # requests over 3000ms per hour
     slow_by_status = {}  # requests over 3000ms per status code
+
     for record in records:
         if record.path not in durations:
             durations[record.path] = []
@@ -55,24 +86,33 @@ def aggregate(records: list[LogRecord]) -> dict[str, dict[str, Any]]:
         if record.duration > 3000:
             slow_by_hour[record.hour] = slow_by_hour.get(record.hour, 0) + 1
             slow_by_status[record.status] = slow_by_status.get(record.status, 0) + 1
-    return {"counts": counts, "durations": durations, "totals": totals, "errors": errors, "slow_by_hour": slow_by_hour,
-            "slow_by_status": slow_by_status}
+
+    return {
+        "counts": counts,
+        "durations": durations,
+        "totals": totals,
+        "errors": errors,
+        "slow_by_hour": slow_by_hour,
+        "slow_by_status": slow_by_status,
+    }
 
 
+# ---------------------------------------------------------------------------
+# Output
+# ---------------------------------------------------------------------------
 def report(total: int, records: list[LogRecord], result: dict[str, dict[str, Any]]) -> None:
+    """Print the results of aggregate() in a readable form."""
     print(f"Total lines:   {total}")
     print(f"Valid lines:   {len(records)}")
     print(f"Invalid lines: {total - len(records)}")
-    print(f"Levels: {result["counts"]}")
+    print(f"Levels: {result['counts']}")
 
-    # Statistics per path
     print("\nPer path:")
     for path, times in result["durations"].items():
         average = sum(times) / len(times)
         print(f"{path}: count={len(times)} avg={average:.1f}ms "
               f"p50={percentile(times, 50)}ms p95={percentile(times, 95)}ms")
 
-    # Error rate per hour (.1f = one decimal digit)
     print("\nPer hour:")
     for hour, count in result["totals"].items():
         failed = result["errors"].get(hour, 0)  # 0 if that hour had no errors
@@ -87,30 +127,29 @@ def report(total: int, records: list[LogRecord], result: dict[str, dict[str, Any
         print(f"status {status}: {count}")
 
 
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
 def main(log: str) -> None:
-    # ---------- 1. Read the file and collect the data ----------
-    with open(log, encoding="utf-8") as log_file:  # "with" closes the file automatically when the block ends
-        total = 0  # all lines in the file
-        records = []  # all valid records
+    """Read the file, analyze the valid lines and print the report."""
+    total = 0  # all lines in the file
+    records = []  # all valid records
+
+    with open(log, encoding="utf-8") as log_file:  # closed automatically
         for line in log_file:
             total += 1
             record = parse_line(line)
             if record is not None:
                 records.append(record)
 
-    # ------------- 2. Retrieve the required information -------------------------
-    result = aggregate(records)
-
-    # ---------- 3. Print the report ----------
-
-    report(total, records, result)
+    report(total, records, aggregate(records))
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         try:
             main(sys.argv[1])
-        except FileNotFoundError as e:
+        except FileNotFoundError:
             print(f"File not found: {sys.argv[1]}")
     else:
         print("Usage: python log_analyzer.py log_file")
