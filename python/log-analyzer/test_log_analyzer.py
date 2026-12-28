@@ -1,12 +1,8 @@
-from log_analyzer import parse_line,percentile
+from log_analyzer import parse_line, percentile, LogRecord
+
+
 def test_parse_valid_line():
-    outcome={"hour":"08",
-             "level":"INFO",
-             "method":"GET",
-             "path":"/health",
-             "status":"200",
-             "duration":10
-        }
+    outcome=LogRecord(hour="08",level="INFO",method="GET",path="/health",status='200', duration=10)
     assert parse_line("2027-01-04T08:00:50 INFO GET /health 200 10ms")==outcome
 def test_parse_line_garbage_returns_none():
     assert parse_line("Boom") is None

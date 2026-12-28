@@ -1,7 +1,15 @@
 import sys
 import math  # math.ceil() rounds a number up, e.g math.ceil(4.2)=5
 from typing import Any
-
+from dataclasses import dataclass
+@dataclass
+class LogRecord:
+    hour: str
+    level: str
+    method: str
+    path: str
+    status: str
+    duration: int
 
 # Returns the p-th percentile of a list of numbers (p=50 is the median)
 def percentile(times: list[int], p: int) -> int:
@@ -11,7 +19,7 @@ def percentile(times: list[int], p: int) -> int:
 
 
 # Parse (cleaning) function  . Returns None if line is invalid
-def parse_line(line: str) -> dict[str, Any] | None:
+def parse_line(line: str) -> LogRecord | None:
     parts = line.split()
     if len(parts) != 6:
         return None
@@ -19,12 +27,11 @@ def parse_line(line: str) -> dict[str, Any] | None:
         duration = int(parts[-1].removesuffix('ms'))
     except ValueError:
         return None
-    return {"hour": parts[0][11:13], "level": parts[1], "method": parts[2], "path": parts[3], "status": parts[4],
-            "duration": duration}
+    return LogRecord(hour=parts[0][11:13], level=parts[1], method=parts[2], path=parts[3],status=parts[4], duration=duration)
 
 
 # Calculating necessary  information
-def aggregate(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def aggregate(records: list[LogRecord]) -> dict[str, dict[str, Any]]:
     counts = {}  # number of lines per level (INFO, WARNING, ERROR)
     durations = {}  # path -> list of all its durations
     totals = {}  # number of requests per hour
@@ -32,27 +39,27 @@ def aggregate(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     slow_by_hour = {}  # requests over 3000ms per hour
     slow_by_status = {}  # requests over 3000ms per status code
     for record in records:
-        if record["path"] not in durations:
-            durations[record["path"]] = []
-        durations[record["path"]].append(record["duration"])
+        if record.path not in durations:
+            durations[record.path] = []
+        durations[record.path].append(record.duration)
 
         # .get(key, 0) gives 0 when the key does not exist yet
-        counts[record["level"]] = counts.get(record["level"], 0) + 1
-        totals[record["hour"]] = totals.get(record["hour"], 0) + 1
+        counts[record.level] = counts.get(record.level, 0) + 1
+        totals[record.hour] = totals.get(record.hour, 0) + 1
 
         # Status starting with "5" means a server error
-        if record["status"][0] == "5":
-            errors[record["hour"]] = errors.get(record["hour"], 0) + 1
+        if record.status[0] == "5":
+            errors[record.hour] = errors.get(record.hour, 0) + 1
 
         # Slow requests: when did they happen, and with which status?
-        if record["duration"] > 3000:
-            slow_by_hour[record["hour"]] = slow_by_hour.get(record["hour"], 0) + 1
-            slow_by_status[record["status"]] = slow_by_status.get(record["status"], 0) + 1
+        if record.duration > 3000:
+            slow_by_hour[record.hour] = slow_by_hour.get(record.hour, 0) + 1
+            slow_by_status[record.status] = slow_by_status.get(record.status, 0) + 1
     return {"counts": counts, "durations": durations, "totals": totals, "errors": errors, "slow_by_hour": slow_by_hour,
             "slow_by_status": slow_by_status}
 
 
-def report(total: int, records: list[dict[str, Any]], result: dict[str, dict[str, Any]]) -> None:
+def report(total: int, records: list[LogRecord], result: dict[str, dict[str, Any]]) -> None:
     print(f"Total lines:   {total}")
     print(f"Valid lines:   {len(records)}")
     print(f"Invalid lines: {total - len(records)}")
