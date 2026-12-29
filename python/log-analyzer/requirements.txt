@@ -2,7 +2,10 @@
 # Install with:  pip install -r requirements.txt
 
 # Runtime
-pydantic>=2    # validates the data of each log record
+fastapi==0.170.1
+pydantic==2.14.4
+uvicorn==0.58.0
 
 # Testing
-pytest         # runs test_log_analyzer.py
+httpx2==2.18.4
+pytest==9.2.0
