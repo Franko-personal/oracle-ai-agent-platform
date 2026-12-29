@@ -13,14 +13,9 @@ class Stats(BaseModel):
     times: list[int] = Field(min_length=1)
 
 
-@app.post("/stats")
-def get_stats(stats: Stats) -> dict[str, float | int]:
-    return {"total": len(stats.times), "average": sum(stats.times) / len(stats.times)}
-
-
-@app.post("/order")
-def create_order(order: Order) -> dict[str, str]:
-    return {"message": f"{order.quantity} x {order.dish}"}
+@app.get("/")
+def home() -> dict[str, str]:
+    return {"message": "You are home"}
 
 
 @app.get("/hello")
@@ -38,6 +33,11 @@ def square(number: int) -> dict[str, int]:
     return {"number": number, "square": number ** 2}
 
 
-@app.get("/")
-def home() -> dict[str, str]:
-    return {"message": "You are home"}
+@app.post("/stats")
+def get_stats(stats: Stats) -> dict[str, float | int]:
+    return {"total": len(stats.times), "average": sum(stats.times) / len(stats.times)}
+
+
+@app.post("/order")
+def create_order(order: Order) -> dict[str, str]:
+    return {"message": f"{order.quantity} x {order.dish}"}
