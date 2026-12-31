@@ -27,3 +27,23 @@ def test_analyze_only_invalid_lines():
 def test_analyze_empty_lines():
     response = client.post("/analyze", json={"lines": []})
     assert response.status_code == 422
+
+
+def test_analyze_hourly_stats():
+    data = [
+        "2027-01-04T10:15:02 ERROR POST /ask 503 3200ms",
+        "2027-01-04T10:20:00 ERROR GET /routes 500 40ms",
+        "2027-01-04T11:00:00 INFO GET /health 200 9ms",
+    ]
+    response = client.post("/analyze", json={"lines": data})
+    assert response.status_code == 200
+    assert response.json()["requests_by_hour"] == {"10": 2, "11": 1}
+    assert response.json()["errors_by_hour"] == {"10": 2}
+    assert response.json()["slow_by_hour"] == {"10": 1}
+    assert response.json()["slow_by_status"] == {"503": 1}
+
+
+def test_health():
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
