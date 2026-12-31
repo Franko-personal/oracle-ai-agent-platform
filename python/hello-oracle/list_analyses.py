@@ -15,7 +15,7 @@ with oracledb.connect(
 ) as connection:
     with connection.cursor() as cursor:
         min_error = 0
-        cursor.execute("SELECT id,source_name,total_lines,error_count from analyses where error_count >= :min_error order by id",
+        cursor.execute("SELECT id,source_name,total_lines,error_count from analyses where error_count >= :min_error ORDER BY created_at DESC",
                        {"min_error": min_error})
         data = cursor.fetchall()
         for id, source_name, total_lines, error_count in data:

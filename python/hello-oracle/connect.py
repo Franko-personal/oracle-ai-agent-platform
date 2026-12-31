@@ -14,6 +14,6 @@ with oracledb.connect(
         wallet_password=os.environ["WALLET_PASSWORD"],
 ) as connection:
     with connection.cursor() as cursor:
-        cursor.execute("SELECT user,sysdate +1 FROM dual")
+        cursor.execute("SELECT user,sysdate  FROM dual")
         user, date = cursor.fetchone()
         print(f"Connected as {user} at {date}")
