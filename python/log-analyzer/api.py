@@ -15,6 +15,10 @@ class LogSummary(BaseModel):
     valid: int
     invalid: int
     levels: dict[str, int]
+    requests_by_hour: dict[str, int]
+    errors_by_hour: dict[str, int]
+    slow_by_hour: dict[str, int]
+    slow_by_status: dict[str, int]
 
 
 @app.post("/analyze")
@@ -27,4 +31,10 @@ def analyzer(log: LogInput) -> LogSummary:
     result = aggregate(records)
 
     return LogSummary(total=len(log.lines), valid=len(records), invalid=len(log.lines) - len(records),
-                      levels=result["counts"])
+                      levels=result["counts"], requests_by_hour=result["totals"], errors_by_hour=result["errors"],
+                      slow_by_hour=result["slow_by_hour"], slow_by_status=result["slow_by_status"])
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
